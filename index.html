@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MiniMail v2 — Secure Email with URL Detection</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:        #f0f2f5;
+      --white:     #ffffff;
+      --sidebar:   #1a1f2e;
+      --accent:    #4f6ef7;
+      --accent2:   #3a57e8;
+      --danger:    #ff3b3b;
+      --danger-bg: #fff0f0;
+      --danger-br: #ffd0d0;
+      --safe:      #00b96b;
+      --safe-bg:   #f0fff8;
+      --safe-br:   #b3f0d8;
+      --warn:      #f59e0b;
+      --warn-bg:   #fffbeb;
+      --warn-br:   #fde68a;
+      --text:      #1a1f2e;
+      --muted:     #8892a4;
+      --border:    #e4e8f0;
+      --shadow:    0 2px 16px rgba(0,0,0,.08);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; }
+
+    /* ══ LOGIN ══ */
+    #loginPage {
+      display: flex; align-items: center; justify-content: center;
+      height: 100vh;
+      background: linear-gradient(135deg, #1a1f2e 0%, #2d3553 50%, #1a1f2e 100%);
+      position: relative; overflow: hidden;
+    }
+    #loginPage::before {
+      content: ''; position: absolute; inset: 0;
+      background-image: radial-gradient(circle at 20% 50%, rgba(79,110,247,.15) 0%, transparent 50%),
+                        radial-gradient(circle at 80% 20%, rgba(79,110,247,.1) 0%, transparent 40%);
+    }
+    .login-box { background: var(--white); border-radius: 20px; padding: 48px 44px; width: 420px; position: relative; box-shadow: 0 32px 80px rgba(0,0,0,.35); animation: popIn .5s cubic-bezier(.34,1.56,.64,1); }
+    @keyframes popIn { from{opacity:0;transform:scale(.9) translateY(20px);} to{opacity:1;transform:scale(1) translateY(0);} }
+    .login-logo { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .login-logo span { font-family: 'Syne', sans-serif; font-size: 1.6rem; font-weight: 800; color: var(--text); }
+    .login-logo span em { color: var(--accent); font-style: normal; }
+    .version-tag { background: rgba(79,110,247,.1); border: 1px solid rgba(79,110,247,.3); color: var(--accent); border-radius: 20px; padding: 3px 10px; font-size: .72rem; font-family: 'DM Mono', monospace; margin-bottom: 24px; display: inline-block; }
+    .login-box h2 { font-size: 1.3rem; font-weight: 600; margin-bottom: 6px; }
+    .login-box p { color: var(--muted); font-size: .9rem; margin-bottom: 24px; }
+    .user-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+    .user-card { border: 2px solid var(--border); border-radius: 12px; padding: 14px; cursor: pointer; transition: all .2s; text-align: center; }
+    .user-card:hover { border-color: var(--accent); background: #f5f7ff; }
+    .user-card.selected { border-color: var(--accent); background: #f0f4ff; }
+    .avatar { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.1rem; color: #fff; margin: 0 auto 8px; }
+    .avatar.alice { background: linear-gradient(135deg,#4f6ef7,#7c3aed); }
+    .avatar.bob { background: linear-gradient(135deg,#f7774f,#ef4444); }
+    .user-card .uname { font-weight: 600; font-size: .9rem; }
+    .user-card .uemail { font-size: .75rem; color: var(--muted); }
+    .field { margin-bottom: 16px; }
+    .field label { display: block; font-size: .82rem; font-weight: 500; color: var(--muted); margin-bottom: 6px; }
+    .field input { width: 100%; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 10px; font-family: 'DM Sans', sans-serif; font-size: .95rem; outline: none; transition: border-color .2s, box-shadow .2s; }
+    .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79,110,247,.12); }
+    .btn-login { width: 100%; padding: 13px; background: var(--accent); color: #fff; border: none; border-radius: 10px; font-family: 'DM Sans', sans-serif; font-size: 1rem; font-weight: 600; cursor: pointer; transition: background .2s, transform .1s; }
+    .btn-login:hover { background: var(--accent2); transform: translateY(-1px); }
+    .login-error { background: var(--danger-bg); border: 1px solid var(--danger-br); color: var(--danger); border-radius: 8px; padding: 10px 14px; font-size: .85rem; margin-bottom: 14px; display: none; }
+
+    /* ══ APP ══ */
+    #appPage { display: none; height: 100vh; }
+    .app-layout { display: grid; grid-template-columns: 220px 1fr; grid-template-rows: 56px 1fr; height: 100vh; }
+
+    .topbar { grid-column: 1/-1; background: var(--white); border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 20px; gap: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.06); z-index: 10; }
+    .topbar-logo { display: flex; align-items: center; gap: 8px; font-family: 'Syne', sans-serif; font-size: 1.2rem; font-weight: 800; text-decoration: none; color: var(--text); min-width: 180px; }
+    .topbar-logo em { color: var(--accent); font-style: normal; }
+    .topbar-search { flex: 1; max-width: 500px; background: var(--bg); border: 1.5px solid var(--border); border-radius: 24px; padding: 8px 16px; font-family: 'DM Sans', sans-serif; font-size: .9rem; outline: none; transition: border-color .2s; }
+    .topbar-search:focus { border-color: var(--accent); background: #fff; }
+    .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+    .model-badge { background: #f0fff8; border: 1px solid #b3f0d8; color: var(--safe); border-radius: 20px; padding: 4px 12px; font-size: .75rem; font-weight: 600; font-family: 'DM Mono', monospace; }
+    .url-badge-top { background: var(--warn-bg); border: 1px solid var(--warn-br); color: var(--warn); border-radius: 20px; padding: 4px 12px; font-size: .75rem; font-weight: 600; }
+    .user-pill { display: flex; align-items: center; gap: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 24px; padding: 5px 14px 5px 6px; cursor: pointer; }
+    .user-pill .av { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: .8rem; }
+    .user-pill .uname { font-size: .85rem; font-weight: 500; }
+    .btn-logout { background: none; border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; font-family: 'DM Sans', sans-serif; font-size: .82rem; color: var(--muted); cursor: pointer; transition: all .2s; }
+    .btn-logout:hover { border-color: var(--danger); color: var(--danger); }
+
+    .sidebar { background: var(--sidebar); padding: 16px 12px; overflow-y: auto; }
+    .btn-compose { width: 100%; padding: 12px; background: var(--accent); color: #fff; border: none; border-radius: 12px; font-family: 'DM Sans', sans-serif; font-size: .9rem; font-weight: 600; cursor: pointer; margin-bottom: 20px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: background .2s; }
+    .btn-compose:hover { background: var(--accent2); }
+    .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; color: rgba(255,255,255,.6); font-size: .88rem; font-weight: 500; cursor: pointer; transition: all .2s; margin-bottom: 2px; }
+    .nav-item:hover { background: rgba(255,255,255,.08); color: #fff; }
+    .nav-item.active { background: rgba(79,110,247,.25); color: #fff; }
+    .nav-item svg { width: 18px; height: 18px; flex-shrink: 0; }
+    .unread-badge { margin-left: auto; background: var(--accent); color: #fff; border-radius: 10px; padding: 2px 8px; font-size: .72rem; font-weight: 700; }
+    .phish-count { margin-left: auto; background: var(--danger); color: #fff; border-radius: 10px; padding: 2px 8px; font-size: .72rem; font-weight: 700; }
+
+    .main-content { background: var(--bg); overflow-y: auto; }
+    .inbox-header { padding: 20px 24px 12px; display: flex; align-items: center; justify-content: space-between; }
+    .inbox-header h2 { font-family: 'Syne', sans-serif; font-size: 1.2rem; font-weight: 700; }
+    .inbox-header span { font-size: .82rem; color: var(--muted); }
+
+    .email-list { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 8px; }
+    .email-card { background: var(--white); border-radius: 14px; border: 1.5px solid var(--border); padding: 16px 20px; cursor: pointer; transition: all .2s; position: relative; overflow: hidden; }
+    .email-card:hover { box-shadow: var(--shadow); transform: translateY(-1px); border-color: #d0daff; }
+    .email-card.unread { border-left: 4px solid var(--accent); }
+    .email-card.phishing { border-left: 4px solid var(--danger); background: #fffafa; }
+    .email-card.url-phishing { border-left: 4px solid var(--warn); background: #fffdf0; }
+
+    .email-card-top { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+    .email-avatar { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: .9rem; flex-shrink: 0; }
+    .email-meta { flex: 1; min-width: 0; }
+    .email-from { font-weight: 600; font-size: .9rem; }
+    .email-time { font-size: .75rem; color: var(--muted); }
+
+    /* BADGES */
+    .badge { display: flex; align-items: center; gap: 5px; border-radius: 20px; padding: 4px 10px; font-size: .72rem; font-weight: 700; flex-shrink: 0; }
+    .badge.phish-text { background: var(--danger); color: #fff; animation: pulse 2s ease-in-out infinite; }
+    .badge.phish-url { background: var(--warn); color: #fff; animation: pulse 2s ease-in-out infinite; }
+    .badge.both-phish { background: linear-gradient(90deg, var(--danger), #ff6b35); color: #fff; animation: pulse 2s ease-in-out infinite; }
+    .badge.legit { background: var(--safe-bg); color: var(--safe); border: 1px solid var(--safe-br); }
+    @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.7;} }
+
+    .email-subject { font-weight: 600; font-size: .88rem; margin-bottom: 4px; }
+    .email-preview { font-size: .82rem; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+    /* EMAIL DETAIL */
+    .email-detail { display: none; padding: 24px; animation: fadeIn .3s ease; }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(8px);} to{opacity:1;transform:translateY(0);} }
+    .detail-back { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .85rem; cursor: pointer; margin-bottom: 20px; width: fit-content; transition: color .2s; }
+    .detail-back:hover { color: var(--accent); }
+    .detail-subject { font-family: 'Syne', sans-serif; font-size: 1.4rem; font-weight: 700; margin-bottom: 16px; }
+    .detail-meta { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+    .detail-from { font-weight: 600; }
+    .detail-addr { font-size: .82rem; color: var(--muted); }
+    .detail-time { margin-left: auto; font-size: .8rem; color: var(--muted); }
+    .detail-body { font-size: .95rem; line-height: 1.8; color: var(--text); white-space: pre-wrap; }
+
+    /* BANNERS */
+    .phish-banner { background: var(--danger-bg); border: 1.5px solid var(--danger-br); border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; display: flex; align-items: flex-start; gap: 12px; }
+    .phish-banner svg { width: 22px; height: 22px; flex-shrink: 0; color: var(--danger); margin-top: 1px; }
+    .phish-banner .pb-title { font-weight: 700; color: var(--danger); font-size: .9rem; margin-bottom: 3px; }
+    .phish-banner .pb-desc { font-size: .82rem; color: #cc2222; line-height: 1.5; }
+
+    .url-banner { background: var(--warn-bg); border: 1.5px solid var(--warn-br); border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; }
+    .url-banner .ub-title { font-weight: 700; color: var(--warn); font-size: .9rem; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+    .url-banner .ub-url { font-family: 'DM Mono', monospace; font-size: .78rem; color: #92400e; background: rgba(245,158,11,.1); padding: 6px 10px; border-radius: 6px; word-break: break-all; margin-bottom: 6px; }
+    .url-banner .ub-reasons { font-size: .8rem; color: #78350f; line-height: 1.6; }
+
+    .safe-banner { background: var(--safe-bg); border: 1.5px solid var(--safe-br); border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; display: flex; align-items: center; gap: 12px; }
+    .safe-banner svg { width: 22px; height: 22px; flex-shrink: 0; color: var(--safe); }
+    .safe-banner .sb-title { font-weight: 700; color: var(--safe); font-size: .9rem; }
+
+    /* PROB BARS */
+    .prob-section { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
+    .prob-label { font-size: .78rem; color: var(--muted); margin-bottom: 8px; font-family: 'DM Mono', monospace; }
+    .conf-row { display: flex; align-items: center; gap: 10px; font-size: .8rem; margin-bottom: 8px; }
+    .conf-row span:first-child { width: 100px; color: var(--muted); }
+    .conf-track { flex: 1; height: 6px; background: var(--border); border-radius: 99px; overflow: hidden; }
+    .conf-fill { height: 100%; border-radius: 99px; transition: width 1s cubic-bezier(.23,1,.32,1); }
+    .conf-fill.p { background: linear-gradient(90deg,#ff3b3b,#ff7b7b); }
+    .conf-fill.l { background: linear-gradient(90deg,#00b96b,#34d399); }
+    .conf-pct { width: 40px; text-align: right; font-family: 'DM Mono', monospace; font-size: .78rem; }
+
+    /* COMPOSE MODAL */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(10,15,30,.5); backdrop-filter: blur(4px); z-index: 100; align-items: center; justify-content: center; }
+    .modal-overlay.open { display: flex; }
+    .compose-modal { background: var(--white); border-radius: 20px; width: 580px; max-width: 95vw; box-shadow: 0 32px 80px rgba(0,0,0,.25); animation: popIn .35s cubic-bezier(.34,1.56,.64,1); overflow: hidden; }
+    .compose-header { background: var(--sidebar); padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; }
+    .compose-header h3 { color: #fff; font-size: 1rem; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .compose-close { background: none; border: none; color: rgba(255,255,255,.6); font-size: 1.3rem; cursor: pointer; line-height: 1; transition: color .2s; }
+    .compose-close:hover { color: #fff; }
+    .compose-body { padding: 20px; }
+    .compose-field { border-bottom: 1px solid var(--border); padding: 10px 0; display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+    .compose-field label { font-size: .82rem; color: var(--muted); width: 50px; flex-shrink: 0; }
+    .compose-field input, .compose-field select { flex: 1; border: none; outline: none; font-family: 'DM Sans', sans-serif; font-size: .9rem; color: var(--text); background: transparent; }
+    .compose-textarea { width: 100%; min-height: 180px; border: none; outline: none; font-family: 'DM Sans', sans-serif; font-size: .92rem; color: var(--text); resize: none; margin-top: 12px; line-height: 1.7; }
+    .compose-textarea::placeholder { color: var(--muted); }
+    .compose-hint { font-size: .78rem; color: var(--muted); margin-top: 8px; font-style: italic; }
+    .compose-footer { padding: 14px 20px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .btn-send { background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 10px 24px; font-family: 'DM Sans', sans-serif; font-size: .9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background .2s; }
+    .btn-send:hover { background: var(--accent2); }
+    .btn-send:disabled { opacity: .5; cursor: not-allowed; }
+    .send-status { font-size: .82rem; padding: 6px 14px; border-radius: 8px; display: none; }
+    .send-status.success { background: var(--safe-bg); color: var(--safe); border: 1px solid var(--safe-br); display: block; }
+    .send-status.error { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-br); display: block; }
+    .send-status.phish { background: #fff3f0; color: #cc4400; border: 1px solid #ffc4b0; display: block; }
+    .send-status.url-phish { background: var(--warn-bg); color: #92400e; border: 1px solid var(--warn-br); display: block; }
+    .spinner { width: 15px; height: 15px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .6s linear infinite; display: none; }
+    @keyframes spin { to{transform:rotate(360deg);} }
+
+    .empty-state { text-align: center; padding: 80px 20px; color: var(--muted); }
+    .empty-state svg { width: 64px; height: 64px; opacity: .3; margin-bottom: 16px; }
+    .empty-state p { font-size: .9rem; }
+
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- ══ LOGIN ══ -->
+<div id="loginPage">
+  <div class="login-box">
+    <div class="login-logo">
+      <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+        <rect width="36" height="36" rx="10" fill="#4f6ef7"/>
+        <path d="M6 12l12 9 12-9" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+        <rect x="6" y="11" width="24" height="16" rx="2" stroke="#fff" stroke-width="2" fill="none"/>
+      </svg>
+      <span>Mini<em>Mail</em></span>
+    </div>
+    <div class="version-tag"></div>
+    <h2>Welcome back</h2>
+    <p>Select your account to sign in</p>
+    <div class="user-cards">
+      <div class="user-card" id="cardAlice" onclick="selectUser('alice@minimail.com','Alice')">
+        <div class="avatar alice">A</div>
+        <div class="uname">Alice</div>
+        <div class="uemail">alice@minimail.com</div>
+      </div>
+      <div class="user-card" id="cardBob" onclick="selectUser('bob@minimail.com','Bob')">
+        <div class="avatar bob">B</div>
+        <div class="uname">Bob</div>
+        <div class="uemail">bob@minimail.com</div>
+      </div>
+    </div>
+    <div class="field">
+      <label>Email</label>
+      <input type="email" id="loginEmail" placeholder="Select account above"/>
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="loginPassword" value=""/>
+    </div>
+    <div class="login-error" id="loginError"></div>
+    <button class="btn-login" onclick="doLogin()">Sign In →</button>
+  </div>
+</div>
+
+<!-- ══ APP ══ -->
+<div id="appPage">
+  <div class="app-layout">
+    <header class="topbar">
+      <a class="topbar-logo" href="#">
+        <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+          <rect width="26" height="26" rx="7" fill="#4f6ef7"/>
+          <path d="M4 8l9 7 9-7" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
+          <rect x="4" y="7" width="18" height="12" rx="1.5" stroke="#fff" stroke-width="1.5" fill="none"/>
+        </svg>
+        Mini<em style="color:var(--accent);font-style:normal">Mail</em>
+      </a>
+      <input class="topbar-search" type="text" placeholder="Search emails..." oninput="searchEmails(this.value)"/>
+      <div class="topbar-right">
+        <div class="model-badge" id="modelBadge">ML: —</div>
+        <div class="url-badge-top">🔗 URL Scan ON</div>
+        <div class="user-pill">
+          <div class="av" id="topAvatar"></div>
+          <span class="uname" id="topName"></span>
+        </div>
+        <button class="btn-logout" onclick="doLogout()">Sign out</button>
+      </div>
+    </header>
+
+    <aside class="sidebar">
+      <button class="btn-compose" onclick="openCompose()">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+        Compose
+      </button>
+      <div class="nav-item active" onclick="showView('inbox')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg>
+        Inbox
+        <span class="unread-badge" id="unreadBadge" style="display:none">0</span>
+      </div>
+      <div class="nav-item" onclick="showView('phishing')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        Phishing
+        <span class="phish-count" id="phishBadge" style="display:none">0</span>
+      </div>
+    </aside>
+
+    <main class="main-content" id="mainContent">
+      <div id="inboxView">
+        <div class="inbox-header">
+          <h2 id="viewTitle">Inbox</h2>
+          <span id="emailCount"></span>
+        </div>
+        <div class="email-list" id="emailList"></div>
+      </div>
+      <div class="email-detail" id="emailDetail">
+        <div class="detail-back" onclick="backToInbox()">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          Back to inbox
+        </div>
+        <div id="detailContent"></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ══ COMPOSE MODAL ══ -->
+<div class="modal-overlay" id="composeModal">
+  <div class="compose-modal">
+    <div class="compose-header">
+      <h3>✉ New Message</h3>
+      <button class="compose-close" onclick="closeCompose()">✕</button>
+    </div>
+    <div class="compose-body">
+      <div class="compose-field">
+        <label>To</label>
+        <select id="composeTo" style="font-size:.9rem"><option value="">Select recipient...</option></select>
+      </div>
+      <div class="compose-field">
+        <label>Subject</label>
+        <input type="text" id="composeSubject" placeholder="Email subject..."/>
+      </div>
+      <textarea class="compose-textarea" id="composeBody" placeholder="Write your message here...
+
+TIP: If you paste any links in the email body,
+our system will automatically scan them for phishing!"></textarea>
+      <p class="compose-hint">🔗 All links in your email will be automatically scanned for phishing URLs</p>
+    </div>
+    <div class="compose-footer">
+      <button class="btn-send" id="sendBtn" onclick="sendEmail()">
+        <div class="spinner" id="sendSpinner"></div>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="sendIcon"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        Send
+      </button>
+      <div class="send-status" id="sendStatus"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:5000/api';
+let token = null, currentUser = null, currentUserName = null;
+let allEmails = [], currentView = 'inbox';
+
+const AVATAR_COLORS = {
+  'alice@minimail.com': 'linear-gradient(135deg,#4f6ef7,#7c3aed)',
+  'bob@minimail.com':   'linear-gradient(135deg,#f7774f,#ef4444)',
+};
+const INITIALS = { 'alice@minimail.com': 'A', 'bob@minimail.com': 'B' };
+
+function selectUser(email, name) {
+  document.getElementById('loginEmail').value = email;
+  document.querySelectorAll('.user-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('card' + name).classList.add('selected');
+}
+
+async function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const errEl = document.getElementById('loginError');
+  errEl.style.display = 'none';
+  try {
+    const res = await fetch(`${API}/login`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({email, password}) });
+    const data = await res.json();
+    if (!res.ok) { errEl.textContent = data.error; errEl.style.display = 'block'; return; }
+    token = data.token; currentUser = data.email; currentUserName = data.name;
+    const av = document.getElementById('topAvatar');
+    av.style.background = AVATAR_COLORS[currentUser];
+    av.textContent = INITIALS[currentUser];
+    document.getElementById('topName').textContent = currentUserName;
+    const sel = document.getElementById('composeTo');
+    sel.innerHTML = '<option value="">Select recipient...</option>';
+    ['alice@minimail.com','bob@minimail.com'].forEach(u => {
+      if (u !== currentUser) { const o = document.createElement('option'); o.value = u; o.textContent = u; sel.appendChild(o); }
+    });
+    document.getElementById('loginPage').style.display = 'none';
+    document.getElementById('appPage').style.display = 'block';
+    checkModelStatus(); loadInbox();
+    setInterval(loadInbox, 5000);
+  } catch { errEl.textContent = '❌ Cannot connect. Run python app.py first!'; errEl.style.display = 'block'; }
+}
+
+async function doLogout() {
+  await fetch(`${API}/logout`, { method: 'POST', headers: {'Authorization': 'Bearer ' + token} });
+  token = null; currentUser = null; allEmails = [];
+  document.getElementById('appPage').style.display = 'none';
+  document.getElementById('loginPage').style.display = 'flex';
+  document.getElementById('loginEmail').value = '';
+  document.querySelectorAll('.user-card').forEach(c => c.classList.remove('selected'));
+}
+
+async function checkModelStatus() {
+  try {
+    const res = await fetch(`${API}/status`);
+    const data = await res.json();
+    if (data.model_loaded && data.accuracy) {
+      document.getElementById('modelBadge').textContent = `ML: ${data.accuracy}%`;
+    }
+  } catch {}
+}
+
+async function loadInbox() {
+  try {
+    const res = await fetch(`${API}/inbox`, { headers: {'Authorization': 'Bearer ' + token} });
+    const data = await res.json();
+    allEmails = data.emails || [];
+    renderCurrentView(); updateBadges();
+  } catch {}
+}
+
+function updateBadges() {
+  const unread = allEmails.filter(e => !e.read && !e.is_phishing).length;
+  const phishing = allEmails.filter(e => e.is_phishing).length;
+  const ub = document.getElementById('unreadBadge');
+  ub.textContent = unread; ub.style.display = unread > 0 ? 'inline-block' : 'none';
+  const pb = document.getElementById('phishBadge');
+  pb.textContent = phishing; pb.style.display = phishing > 0 ? 'inline-block' : 'none';
+}
+
+function showView(view) {
+  currentView = view;
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  document.getElementById('inboxView').style.display = 'block';
+  document.getElementById('emailDetail').style.display = 'none';
+  renderCurrentView();
+}
+
+function renderCurrentView() {
+  const filtered = currentView === 'phishing'
+    ? allEmails.filter(e => e.is_phishing)
+    : allEmails.filter(e => !e.is_phishing);
+  renderEmails(filtered, currentView === 'phishing' ? 'Phishing Detected' : 'Inbox');
+}
+
+function getBadgeHTML(email) {
+  const textPhish = email.text_is_phishing;
+  const urlPhish = email.has_phishing_url;
+  if (textPhish && urlPhish) return `<div class="badge both-phish">⚠ TEXT + URL PHISHING</div>`;
+  if (textPhish) return `<div class="badge phish-text">⚠ PHISHING TEXT</div>`;
+  if (urlPhish) return `<div class="badge phish-url">🔗 PHISHING URL</div>`;
+  return `<div class="badge legit">✔ Safe</div>`;
+}
+
+function getCardClass(email) {
+  if (email.text_is_phishing && email.has_phishing_url) return 'phishing';
+  if (email.text_is_phishing) return 'phishing';
+  if (email.has_phishing_url) return 'url-phishing';
+  return '';
+}
+
+function renderEmails(emails, title) {
+  document.getElementById('viewTitle').textContent = title;
+  document.getElementById('emailCount').textContent = `${emails.length} email${emails.length !== 1 ? 's' : ''}`;
+  const list = document.getElementById('emailList');
+  if (emails.length === 0) {
+    list.innerHTML = `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg><p>No emails here</p></div>`;
+    return;
+  }
+  list.innerHTML = emails.map(e => `
+    <div class="email-card ${!e.read ? 'unread' : ''} ${getCardClass(e)}" onclick="openEmail('${e.id}')">
+      <div class="email-card-top">
+        <div class="email-avatar" style="background:${AVATAR_COLORS[e.from]||'#888'}">${INITIALS[e.from]||'?'}</div>
+        <div class="email-meta">
+          <div class="email-from">${e.from_name} <span style="font-weight:400;color:var(--muted);font-size:.8rem">&lt;${e.from}&gt;</span></div>
+          <div class="email-time">${e.timestamp}</div>
+        </div>
+        ${getBadgeHTML(e)}
+      </div>
+      <div class="email-subject">${e.subject}</div>
+      <div class="email-preview">${e.body}</div>
+    </div>`).join('');
+}
+
+async function openEmail(id) {
+  const email = allEmails.find(e => e.id === id);
+  if (!email) return;
+  await fetch(`${API}/mark-read/${id}`, { method: 'POST', headers: {'Authorization': 'Bearer ' + token} });
+  email.read = true; updateBadges();
+  document.getElementById('inboxView').style.display = 'none';
+  document.getElementById('emailDetail').style.display = 'block';
+
+  // Build banners based on detection type
+  let banners = '';
+
+  // Text phishing banner
+  if (email.text_is_phishing) {
+    banners += `<div class="phish-banner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <div>
+        <div class="pb-title">⚠ Phishing Email Text Detected!</div>
+        <div class="pb-desc">ML model detected suspicious patterns in email text with ${email.text_confidence}% confidence. Do not click any links or share personal information!</div>
+      </div>
+    </div>`;
+  }
+
+  // URL phishing banner — THE KEY NEW FEATURE!
+  if (email.has_phishing_url) {
+    banners += `<div class="url-banner">
+      <div class="ub-title">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
+        🔗 Phishing URL Detected! (Even though text may look legitimate!)
+      </div>
+      ${email.dangerous_url ? `<div class="ub-url">⛔ ${email.dangerous_url}</div>` : ''}
+      <div class="ub-reasons">${email.url_reasons ? email.url_reasons.join('<br>') : ''}</div>
+    </div>`;
+  }
+
+  // Safe banner
+  if (!email.is_phishing) {
+    banners += `<div class="safe-banner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+      <div class="sb-title">✔ This email appears safe (${email.confidence}% confidence) — Text and URLs both checked!</div>
+    </div>`;
+  }
+
+  document.getElementById('detailContent').innerHTML = `
+    ${banners}
+    <div class="detail-subject">${email.subject}</div>
+    <div class="detail-meta">
+      <div class="email-avatar" style="background:${AVATAR_COLORS[email.from]||'#888'};width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700">${INITIALS[email.from]||'?'}</div>
+      <div><div class="detail-from">${email.from_name}</div><div class="detail-addr">${email.from} → ${email.to}</div></div>
+      <div class="detail-time">${email.timestamp}</div>
+    </div>
+    <div class="detail-body">${email.body}</div>
+    <div class="prob-section">
+      <div class="prob-label">ML Text Analysis Probabilities</div>
+      <div class="conf-row">
+        <span>⚠ Phishing</span>
+        <div class="conf-track"><div class="conf-fill p" id="pb_${id}" style="width:0%"></div></div>
+        <span class="conf-pct">${email.phishing_probability}%</span>
+      </div>
+      <div class="conf-row">
+        <span>✔ Legitimate</span>
+        <div class="conf-track"><div class="conf-fill l" id="lb_${id}" style="width:0%"></div></div>
+        <span class="conf-pct">${email.legitimate_probability}%</span>
+      </div>
+      ${email.urls_found > 0 ? `
+      <div class="prob-label" style="margin-top:12px">🔗 URLs Found in Email: ${email.urls_found}</div>
+      ${email.all_urls ? email.all_urls.map(u => `
+        <div style="background:${u.is_dangerous ? '#fff3f0' : '#f0fff8'};border:1px solid ${u.is_dangerous ? '#ffc4b0' : '#b3f0d8'};border-radius:6px;padding:8px 12px;margin-bottom:6px;font-size:.78rem;font-family:'DM Mono',monospace;">
+          <span style="color:${u.is_dangerous ? '#cc4400' : '#00b96b'}">${u.is_dangerous ? '⛔' : '✔'} ${u.url}</span>
+          ${u.reasons && u.reasons.length > 0 ? `<div style="color:#666;margin-top:4px">${u.reasons.join(' | ')}</div>` : ''}
+        </div>`).join('') : ''}` : '<div class="prob-label" style="margin-top:12px">🔗 No URLs found in email</div>'}
+    </div>`;
+
+  setTimeout(() => {
+    const pb = document.getElementById(`pb_${id}`);
+    const lb = document.getElementById(`lb_${id}`);
+    if (pb) pb.style.width = email.phishing_probability + '%';
+    if (lb) lb.style.width = email.legitimate_probability + '%';
+  }, 100);
+}
+
+function backToInbox() {
+  document.getElementById('emailDetail').style.display = 'none';
+  document.getElementById('inboxView').style.display = 'block';
+}
+
+function searchEmails(query) {
+  if (!query) { renderCurrentView(); return; }
+  const q = query.toLowerCase();
+  const filtered = allEmails.filter(e => e.subject.toLowerCase().includes(q) || e.body.toLowerCase().includes(q) || e.from_name.toLowerCase().includes(q));
+  renderEmails(filtered, `Search: "${query}"`);
+}
+
+function openCompose() {
+  document.getElementById('composeModal').classList.add('open');
+  document.getElementById('sendStatus').className = 'send-status';
+  document.getElementById('composeSubject').value = '';
+  document.getElementById('composeBody').value = '';
+}
+
+function closeCompose() { document.getElementById('composeModal').classList.remove('open'); }
+
+async function sendEmail() {
+  const to = document.getElementById('composeTo').value;
+  const subject = document.getElementById('composeSubject').value.trim();
+  const body = document.getElementById('composeBody').value.trim();
+  const statusEl = document.getElementById('sendStatus');
+  const btn = document.getElementById('sendBtn');
+  const spinner = document.getElementById('sendSpinner');
+  const icon = document.getElementById('sendIcon');
+
+  if (!to) { statusEl.className = 'send-status error'; statusEl.textContent = 'Please select a recipient.'; return; }
+  if (!subject) { statusEl.className = 'send-status error'; statusEl.textContent = 'Subject is required.'; return; }
+  if (!body) { statusEl.className = 'send-status error'; statusEl.textContent = 'Message body is required.'; return; }
+
+  btn.disabled = true; spinner.style.display = 'block'; icon.style.display = 'none';
+  statusEl.className = 'send-status';
+
+  try {
+    const res = await fetch(`${API}/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify({ to, subject, body })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      statusEl.className = 'send-status error';
+      statusEl.textContent = '❌ ' + data.error;
+    } else if (data.phishing_detected) {
+      if (data.detection_reason && data.detection_reason.includes('URL')) {
+        statusEl.className = 'send-status url-phish';
+        statusEl.textContent = `🔗 Sent — but PHISHING URL detected! (${data.confidence}% confidence). Receiver will see URL warning!`;
+      } else {
+        statusEl.className = 'send-status phish';
+        statusEl.textContent = `⚠ Sent — but ML detected phishing text! (${data.confidence}% confidence). Receiver will see warning!`;
+      }
+      setTimeout(closeCompose, 3000);
+    } else {
+      statusEl.className = 'send-status success';
+      statusEl.textContent = `✔ Email sent! Text and URLs both checked — appears safe!`;
+      setTimeout(closeCompose, 1500);
+    }
+    loadInbox();
+  } catch {
+    statusEl.className = 'send-status error';
+    statusEl.textContent = '❌ Cannot connect to server.';
+  } finally {
+    btn.disabled = false; spinner.style.display = 'none'; icon.style.display = 'block';
+  }
+}
+
+document.getElementById('loginPassword').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+</script>
+</body>
+</html>
